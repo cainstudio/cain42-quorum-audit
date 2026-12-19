@@ -6,7 +6,14 @@ def main(argv=None):
     p=argparse.ArgumentParser(prog='quorum-audit', description='CAIN-42 Quorum/Safe policy decision engine')
     sub=p.add_subparsers(dest='cmd',required=True)
     c=sub.add_parser('check'); c.add_argument('--policy',required=True); c.add_argument('--request',required=True,help='JSON or @file.json')
+    e=sub.add_parser('evaluate-p06'); e.add_argument('sample')
     a=p.parse_args(argv)
+    if a.cmd=='evaluate-p06':
+        from .p06_rules import evaluate_quorum_law
+        sample=json.loads(open(a.sample).read())
+        res=evaluate_quorum_law(sample)
+        print(json.dumps(res,indent=2,ensure_ascii=False))
+        return 0 if res['verdict']=='SOUND' else 2
     req=a.request
     if req.startswith('@'): req=open(req[1:]).read()
     res=evaluate(load_policy(a.policy), json.loads(req))

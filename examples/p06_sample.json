@@ -1,0 +1,9 @@
+{
+  "portfolio_size": 3,
+  "portfolio_coverage": 0.917,
+  "single_winner_coverage": 0.500,
+  "layers": [
+    {"name":"exec","role":"decision","n":5,"m":2,"correlation":0.05,"sample_size":24},
+    {"name":"audit","role":"audit","n":3,"m":1,"correlation":0.02,"sample_size":24}
+  ]
+}
