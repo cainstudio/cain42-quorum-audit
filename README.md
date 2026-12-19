@@ -1,31 +1,25 @@
 # CAIN-42 Quorum / SAFE Policy Engine (Open Core)
 
-**Deterministic quorum and approval decisions for agent actions.**
+Deterministic quorum and approval decisions for agent actions (C42-2027-06 mapping).
 
-Evaluate whether an action should be allowed, denied, or requires N approvals from specific roles. Useful for agent payments, deploys, data access, and other high-risk actions.
-
-Open Core #10 in the CAIN-42 open-core series.
+## Features
+- Policy check (`quorum-audit check`) for allow/deny/require_approval
+- C42-2027-06 evaluator (`quorum-audit evaluate-p06`)
+- HTTP API (`/health`, `/evaluate/p06`, `/evaluate/policy`) with optional bearer token
+- Docker image
 
 ## Quickstart
 ```bash
 pip install -e .
-quorum-audit check --policy policy.json --request @request.json
+quorum-audit evaluate-p06 examples/p06_sample.json
+quorum-audit serve --host 127.0.0.1 --port 8789
+curl http://127.0.0.1:8789/health
 ```
 
-## Example policy
-```json
-{"default":"deny","rules":[
-  {"id":"small-read","action":"read","effect":"allow","reason":"reads ok"},
-  {"id":"large-payment","action":"payment","amount_gte":100,"min_approvals":2,"roles_any":["finance","admin"],"effect":"require_approval","reason":"large payment needs quorum"}
-]}
+## Docker
+```bash
+docker build -t cain42-quorum-audit .
+docker run -p 8789:8789 cain42-quorum-audit
 ```
 
-## Request
-```json
-{"action":"payment","amount":500,"approvals":[{"actor":"alice","role":"finance","decision":"approve"}]}
-```
-
-Returns `allow`, `deny`, or `require_approval` with reasons.
-
-## License
-Apache-2.0 © 2026 FIRME AI CORPORATION.
+License: Apache-2.0.

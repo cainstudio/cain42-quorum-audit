@@ -7,7 +7,12 @@ def main(argv=None):
     sub=p.add_subparsers(dest='cmd',required=True)
     c=sub.add_parser('check'); c.add_argument('--policy',required=True); c.add_argument('--request',required=True,help='JSON or @file.json')
     e=sub.add_parser('evaluate-p06'); e.add_argument('sample')
+    sv=sub.add_parser('serve'); sv.add_argument('--host',default='127.0.0.1'); sv.add_argument('--port',type=int,default=8789); sv.add_argument('--token')
     a=p.parse_args(argv)
+    if a.cmd=='serve':
+        from .api import serve
+        print(json.dumps({'ok':True,'host':a.host,'port':a.port}))
+        serve(host=a.host, port=a.port, token=a.token); return 0
     if a.cmd=='evaluate-p06':
         from .p06_rules import evaluate_quorum_law
         sample=json.loads(open(a.sample).read())
