@@ -16,7 +16,7 @@ def serve(host='127.0.0.1', port=8789, token: str|None=None):
         def _body(self):
             n=int(self.headers.get('Content-Length','0')); return json.loads(self.rfile.read(n) or b'{}')
         def do_GET(self):
-            if urlparse(self.path).path=='/health': return self._json(200,{'ok':True,'service':'cain42-quorum-audit','version':'1.0.0'})
+            if urlparse(self.path).path=='/health': return self._json(200,{'ok':True,'service':'cain42-quorum-audit','version':'1.1.0'})
             return self._json(404,{'error':'not found'})
         def do_POST(self):
             if not self._auth(): return self._json(401,{'error':'unauthorized'})
@@ -29,6 +29,10 @@ def serve(host='127.0.0.1', port=8789, token: str|None=None):
                 policy=body.get('policy'); req=body.get('request')
                 if not isinstance(policy,dict) or not isinstance(req,dict): return self._json(400,{'error':'policy and request objects required'})
                 return self._json(200, evaluate(policy,req))
+            if p=='/export/siem':
+                # wrap a decision/result as a SIEM event
+                ev={'event_type':'quorum.decision','ts':__import__('time').time(),'decision':body.get('decision'), 'result':body}
+                return self._json(200, ev)
             return self._json(404,{'error':'not found'})
         def log_message(self, fmt, *args): pass
     HTTPServer((host,port),H).serve_forever()
