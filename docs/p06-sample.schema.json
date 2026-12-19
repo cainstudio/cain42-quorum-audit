@@ -1,0 +1,1 @@
+{"type":"object","required":["layers","portfolio_size","portfolio_coverage","single_winner_coverage"],"properties":{"portfolio_size":{"type":"integer"},"portfolio_coverage":{"type":"number"},"single_winner_coverage":{"type":"number"},"layers":{"type":"array","items":{"type":"object","required":["name","role","n","m","correlation","sample_size"]}}}}

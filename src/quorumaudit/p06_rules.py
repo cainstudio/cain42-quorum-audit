@@ -8,7 +8,11 @@ from typing import Any
 def _c(i, ok, detail): return {"id":i,"ok":bool(ok),"detail":detail}
 
 def evaluate_quorum_law(sample: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(sample, dict):
+        return {"product":"C42-2027-06","name":"Quorum Law Audit","verdict":"ERROR","checks":[],"extra":{"error":"sample must be object"}}
     layers = sample.get("layers") or []
+    if not isinstance(layers, list) or len(layers) > 200:
+        return {"product":"C42-2027-06","name":"Quorum Law Audit","verdict":"ERROR","checks":[],"extra":{"error":"layers must be list (max 200)"}}
     checks=[]; margins=[]
     def add(i,ok,d): checks.append(_c(i,ok,d))
     for l in layers:

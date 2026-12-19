@@ -13,3 +13,10 @@ def test_unsound_when_n_le_2m():
     s=good(); s['layers'][0]['n']=4; s['layers'][0]['m']=2
     r=evaluate_quorum_law(s)
     assert r['verdict']=='UNSOUND'
+
+def test_bad_input():
+    assert evaluate_quorum_law([])['verdict']=='ERROR'
+
+def test_unsound_low_coverage():
+    s=good(); s['portfolio_coverage']=0.5
+    r=evaluate_quorum_law(s); assert r['verdict']=='UNSOUND'
