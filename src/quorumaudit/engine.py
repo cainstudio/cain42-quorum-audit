@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, fnmatch, math, unicodedata
+import json, fnmatch, math, re, unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -13,25 +13,35 @@ def _number(value) -> float:
     if not math.isfinite(number): raise ValueError('not a finite number')
     return number
 
+def _mixed(text) -> bool:
+    """Latin, Greek or Cyrillic letters mixed inside one word: the usual look-alike trick. A word wholly in another alphabet is not caught."""
+    for word in re.split(r'[\W\d_]+', text):
+        if len({s for c in word for s in ('LATIN','GREEK','CYRILLIC') if unicodedata.name(c,'').startswith(s)}) > 1: return True
+    return False
+
 def _name(value) -> str:
     """One spelling per name: compatibility forms joined, invisible characters, outer spaces and case removed. Look-alike letters of other alphabets stay different."""
     if not isinstance(value, str): return ''
     return ''.join(c for c in unicodedata.normalize('NFKC', value) if unicodedata.category(c) not in ('Cf', 'Cc')).strip().casefold()
 
-def _approvals(approvals) -> dict:
-    """Name -> roles. One person is one approval; without a name, or with a rejection by the same person, there is none."""
+def _approvals(approvals, register=None) -> dict:
+    """Name -> roles. One person is one approval; without a name, or with a rejection by the same person, there is none.
+    A policy can hold a register of approvers and their roles. Then only they count, with the roles from the policy, not from the request."""
     people, rejected = {}, set()
     for a in approvals if isinstance(approvals, list) else []:
         name = _name(a.get('actor')) if isinstance(a, dict) else ''
-        if not name: continue
+        if not name or _mixed(name): continue
         if a.get('decision') == 'approve': people.setdefault(name, set()).add(a.get('role') if isinstance(a.get('role'), str) else None)
         else: rejected.add(name)
+    if register is not None:
+        known = {_name(n): set(r) for n, r in register.items()}
+        people = {n: known[n] for n in people if n in known}
     return {n: r for n, r in people.items() if n not in rejected}
 
 def evaluate(policy:dict, request:dict) -> dict:
     action=request.get('action','')
     resource=request.get('resource','*')
-    valid=_approvals(request.get('approvals'))
+    valid=_approvals(request.get('approvals'), policy.get('approvers'))
     valid.pop(_name(request.get('requester')), None)          # nobody approves their own request
     refused=lambda why: {'decision':'deny','rule_id':None,'reason':why,'approvals_valid':len(valid),'approvals_needed':0}
     try: amount=_number(0 if request.get('amount') in (None,'') else request['amount'])
@@ -48,7 +58,8 @@ def evaluate(policy:dict, request:dict) -> dict:
         roles=rule.get('roles_any')
         if roles:
             valid={n: r for n, r in valid.items() if r & set(roles)}
-        need=int(rule.get('min_approvals',1))
+        need=rule.get('min_approvals',1)
+        if type(need) is not int: return refused('min_approvals is not a whole number')
         if rule.get('effect')=='allow':
             return {'decision':'allow','rule_id':rule.get('id'),'reason':rule.get('reason','allowed by rule'),'approvals_valid':len(valid),'approvals_needed':0}
         if rule.get('effect')=='deny':
