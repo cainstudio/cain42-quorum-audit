@@ -13,6 +13,31 @@ def _number(value) -> float:
     if not math.isfinite(number): raise ValueError('not a finite number')
     return number
 
+# Characters that show nothing but are not spaces. Marks (Mn, Me) and format characters (Cf, Cc) are dropped as well.
+BLANK = {'\u115f', '\u1160', '\u17b4', '\u17b5', '\u180e', '\u2060', '\u2800', '\u3164', '\ufeff'}
+# Letters that look like an ASCII letter but are not named after one. Letters named "... LETTER X" are found automatically.
+LOOKS_LIKE = {'\u0251': 'a', '\u0131': 'i', '\u0237': 'j', '\u0261': 'g', '\u0269': 'i', '\u026a': 'i', '\u0280': 'r',
+              '\u029f': 'l', '\u0274': 'n', '\u028f': 'y', '\u0299': 'b', '\u0262': 'g', '\u029c': 'h', '\u029e': 'k',
+              '\u0279': 'r', '\u0250': 'a', '\u0254': 'c', '\u025b': 'e', '\u028b': 'v', '\u028c': 'v', '\u025c': 'e',
+              '\u0283': 's', '\u0282': 's', '\u01ad': 't', '\u0185': 'b', '\u03bf': 'o', '\u03c1': 'p', '\u03c5': 'u',
+              '\u0585': 'o', '\u0581': 'g', '\u0578': 'n', '\u057d': 'u', '\u0584': 'f', '\u13a0': 'd', '\u13de': 'l'}
+
+def _letter(c):
+    """The ASCII letter this character imitates, or the character itself."""
+    if c in LOOKS_LIKE: return LOOKS_LIKE[c]
+    m = re.search(r'\bLETTER ([A-Z])$', unicodedata.name(c, ''))
+    return m.group(1).lower() if m else c
+
+def _skeleton(value) -> str:
+    """One spelling for names that look alike: compatibility forms joined, invisible characters and marks removed,
+    look-alike letters written as the ASCII letter they imitate, case removed.
+    It catches the imitations in LOOKS_LIKE and every letter named after an ASCII letter, for example Cyrillic a and e.
+    A name written wholly in another script, say Greek, stays a different name. Names are not proof of identity."""
+    if not isinstance(value, str): return ''
+    text = unicodedata.normalize('NFKC', value)
+    kept = [c for c in text if unicodedata.category(c) not in ('Cf', 'Cc', 'Cs', 'Co', 'Cn', 'Mn', 'Me') and c not in BLANK]
+    return ''.join(_letter(c) for c in kept).strip().casefold()
+
 def _mixed(text) -> bool:
     """Latin, Greek or Cyrillic letters mixed inside one word: the usual look-alike trick. A word wholly in another alphabet is not caught."""
     for word in re.split(r'[\W\d_]+', text):
@@ -20,9 +45,8 @@ def _mixed(text) -> bool:
     return False
 
 def _name(value) -> str:
-    """One spelling per name: compatibility forms joined, invisible characters, outer spaces and case removed. Look-alike letters of other alphabets stay different."""
-    if not isinstance(value, str): return ''
-    return ''.join(c for c in unicodedata.normalize('NFKC', value) if unicodedata.category(c) not in ('Cf', 'Cc')).strip().casefold()
+    """One spelling per name: see _skeleton. Two spellings that look the same are one person."""
+    return _skeleton(value)
 
 def _approvals(approvals, register=None) -> dict:
     """Name -> roles. One person is one approval; without a name, or with a rejection by the same person, there is none.
