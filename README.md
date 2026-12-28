@@ -25,8 +25,10 @@ docker run -p 8789:8789 cain42-quorum-audit
 ## Role, tests and limits
 
 - **Role:** decides whether an action is allowed, denied or needs more approvals. It only answers; the calling program must obey.
-- **Tests:** 24, of which 17 are attacks and edge cases. Run `pip install -e . pytest && pytest`.
+- **Tests:** 31, most of them attacks and edge cases. Run `pip install -e . pytest && pytest`.
 - **Fixed on 28 December 2026:** one person approving twice counted as two approvals, and an amount of NaN or minus infinity was allowed. Now every approval needs a name in `actor`, one name counts once, someone who also rejects does not count, and an amount that is not a finite number is denied.
+- **Also fixed, found while preparing Scan 15:** a name with an invisible character counted as a second person; the person named in `requester` could approve their own request; a rule that needs approvals could ask for none.
+- **Still open:** approvals are not signed, so the caller must check who sent them. Negative amounts fall below every `amount_gte` limit; add a rule for them.
 - **Still open:** names and roles are believed as given. Nothing proves who approved, so the caller must check identities first. A missing amount counts as 0.
 
 **Independent checks: none.** All tests are our own. What FIRME AI claims about CAIN-42, with evidence and failures, is kept in one place: [status](https://github.com/cainstudio/cain-42-public-evidence/blob/main/README.md). This repository holds no result of the CAIN-42 research.
