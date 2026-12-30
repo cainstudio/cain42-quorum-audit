@@ -93,11 +93,15 @@ def _approvals(approvals, register=None) -> dict:
 
 SLASHES = str.maketrans({'\\': '/', '\u2044': '/', '\u2215': '/', '\u29f8': '/', '\u2216': '/', '\u29f5': '/', '\u29f9': '/'})
 
+MAX_ROUNDS = 8      # honest text needs one or two; without a limit a 4,000-character request took 25 seconds
+
 def _canonical(text) -> str:
     """One spelling for a resource, an action or a pattern: %XX decoded, look-alikes and accents as in names, lower case,
-    one kind of slash, no '.', '..', empty parts, leading or closing slash."""
-    before = None
-    while text != before: before = text; text = _skeleton(unquote(text)).translate(SLASHES)      # %252F needs two rounds
+    one kind of slash, no '.', '..', empty parts, leading or closing slash. ValueError if it is encoded again and again."""
+    for _ in range(MAX_ROUNDS):      # %252F needs two rounds, and one more shows that nothing changes
+        before, text = text, _skeleton(unquote(text)).translate(SLASHES)
+        if text == before: break
+    else: raise ValueError('percent-encoded too many times')
     text = '/'.join(part.strip() for part in text.split('/'))
     return posixpath.normpath('/' + text).lstrip('/')
 
@@ -124,7 +128,10 @@ def evaluate(policy:dict, request:dict) -> dict:
         return {'decision':'deny','rule_id':None,'reason':'action and resource must be text','approvals_valid':0,'approvals_needed':0}
     if len({_name(n) for n in policy.get('approvers') or {}}) != len(policy.get('approvers') or {}):
         return {'decision':'deny','rule_id':None,'reason':'two approvers in the policy have names that look the same','approvals_valid':0,'approvals_needed':0}
-    plain=[{**r, 'action':_canonical(r.get('action','*')), 'resource':_canonical(r.get('resource','*'))} for r in policy.get('rules',[])]
+    try:
+        _canonical(action), _canonical(resource)
+        plain=[{**r, 'action':_canonical(r.get('action','*')), 'resource':_canonical(r.get('resource','*'))} for r in policy.get('rules',[])]
+    except ValueError as error: return {'decision':'deny','rule_id':None,'reason':f'action or resource, in the request or a rule, {error}','approvals_valid':0,'approvals_needed':0}
     if _closed_somewhere(plain, _canonical(action), _canonical(request.get('resource',''))):
         return {'decision':'deny','rule_id':None,'reason':'the request must name one action and one resource, without wildcards','approvals_valid':0,'approvals_needed':0}
     written=_decide(policy, request)
